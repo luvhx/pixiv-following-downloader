@@ -339,11 +339,15 @@ class WebUITest(unittest.TestCase):
         client = self.make_client()
         client.get("/rules")
         token = self.csrf(client)
+        # 规则页要有「作品最早日期」的日期输入框
+        page = client.get("/rules")
+        self.assertIn(b'name="min_work_date"', page.data)
+        self.assertIn(b'type="date"', page.data)
 
         resp = client.post("/rules", data={
             "download_kind": "large", "illust_type": "all",
             "first_page_only": "true", "max_per_artist": "5",
-            "min_bookmark_count": "0",
+            "min_bookmark_count": "0", "min_work_date": "2024-01-01",
             "ugoira_format": "webm", "folder_template": "", "filename_template": "",
             "run_cron": "0 */6 * * *", "run_cron_immediate": "true",
             "poll_interval": "0",
@@ -355,11 +359,12 @@ class WebUITest(unittest.TestCase):
         self.assertEqual(snap["max_per_artist"], 5)
         self.assertIs(snap["first_page_only"], True)
         self.assertEqual(snap["run_cron"], "0 */6 * * *")
+        self.assertEqual(snap["min_work_date"], "2024-01-01")
 
         resp = client.post("/rules", data={
             "download_kind": "nope", "illust_type": "all",
             "first_page_only": "false", "max_per_artist": "5",
-            "min_bookmark_count": "0",
+            "min_bookmark_count": "0", "min_work_date": "2024-01-01",
             "ugoira_format": "webm", "folder_template": "", "filename_template": "",
             "run_cron": "0 */6 * * *", "run_cron_immediate": "false",
             "poll_interval": "0",

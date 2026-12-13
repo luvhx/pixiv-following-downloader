@@ -33,11 +33,13 @@ from database import DownloadDB  # noqa: E402
 
 
 class FilterTest(unittest.TestCase):
-    def _illust(self, title="Title", bookmarks=0, tags=("tagA", "tagB")):
+    def _illust(self, title="Title", bookmarks=0, tags=("tagA", "tagB"),
+                create_date="2024-05-01T12:00:00+09:00"):
         return {
             "id": 1,
             "title": title,
             "total_bookmarks": bookmarks,
+            "create_date": create_date,
             "tags": [
                 {"name": name, "translated_name": f"{name}-en"} for name in tags
             ],
@@ -68,6 +70,23 @@ class FilterTest(unittest.TestCase):
         self.assertTrue(pixiv.meets_bookmark_requirement(illust, 0))
         self.assertTrue(pixiv.meets_bookmark_requirement(illust, 50))
         self.assertFalse(pixiv.meets_bookmark_requirement(illust, 51))
+
+    def test_date_requirement(self):
+        illust = self._illust(create_date="2024-05-01T12:00:00+09:00")
+        # 留空表示不限制
+        self.assertTrue(pixiv.meets_date_requirement(illust, ""))
+        self.assertTrue(pixiv.meets_date_requirement(illust, None))
+        # 当天及之后保留，早于该日期跳过
+        self.assertTrue(pixiv.meets_date_requirement(illust, "2024-05-01"))
+        self.assertTrue(pixiv.meets_date_requirement(illust, "2024-04-30"))
+        self.assertFalse(pixiv.meets_date_requirement(illust, "2024-05-02"))
+
+        # 缺少 create_date 时不误杀
+        self.assertTrue(pixiv.meets_date_requirement({"id": 2}, "2024-05-02"))
+        self.assertTrue(pixiv.meets_date_requirement(
+            {"id": 3, "create_date": ""}, "2024-05-02"))
+        self.assertTrue(pixiv.meets_date_requirement(
+            {"id": 4, "create_date": "not-a-date"}, "2024-05-02"))
 
 
 class ThumbAndUrlTest(unittest.TestCase):

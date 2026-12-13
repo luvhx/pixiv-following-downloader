@@ -356,6 +356,9 @@ RULE_FIELDS = [
      "每位画师每轮最多下载多少个作品；0 表示不限制。", None),
     ("min_bookmark_count", "最小收藏数", "int",
      "收藏数低于该值的作品跳过；0 表示不过滤。", None),
+    ("min_work_date", "作品最早日期", "date",
+     "只下载该日期（含当天）之后发布的作品；留空表示不限制。"
+     "放宽日期后如需回溯更早的作品，请重置抓取水位。", None),
 
     ("run_cron", "Cron 表达式", "text",
      "5 段 cron（分 时 日 月 周），例如 0 */6 * * *。留空则使用固定间隔。", None),
@@ -803,7 +806,7 @@ def create_app(api, db, rules, scheduler, download_api=None) -> Flask:
             })
         download_keys = {
             "download_kind", "illust_type", "first_page_only", "ugoira_format",
-            "max_per_artist", "min_bookmark_count",
+            "max_per_artist", "min_bookmark_count", "min_work_date",
         }
         naming_keys = {"folder_template", "filename_template"}
         schedule_keys = {"run_cron", "run_cron_immediate", "poll_interval"}

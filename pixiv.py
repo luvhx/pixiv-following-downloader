@@ -403,6 +403,19 @@ def meets_bookmark_requirement(illust: dict, min_count: int) -> bool:
     return (illust.get("total_bookmarks", 0) or 0) >= min_count
 
 
+def meets_date_requirement(illust: dict, min_date: str) -> bool:
+    """发布日期过滤：早于 min_date（YYYY-MM-DD）的作品跳过。
+
+    min_date 为空表示不限制；作品缺少 create_date 时保留，避免误杀。
+    """
+    if not min_date:
+        return True
+    created = str(illust.get("create_date") or "").strip()[:10]
+    if len(created) != 10 or created[4] != "-" or created[7] != "-":
+        return True
+    return created >= min_date
+
+
 # ---------- 下载 ----------
 def sanitize_filename(name: str) -> str:
     """转为跨平台安全的文件名片段。"""

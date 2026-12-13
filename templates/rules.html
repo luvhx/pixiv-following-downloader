@@ -16,6 +16,9 @@
   {% elif f.kind == "float" %}
   <input id="{{ f.key }}" name="{{ f.key }}" type="number" min="0" step="0.1"
          value="{{ f.value }}" class="{{ 'invalid' if f.error }}">
+  {% elif f.kind == "date" %}
+  <input id="{{ f.key }}" name="{{ f.key }}" type="date" value="{{ f.value }}"
+         class="{{ 'invalid' if f.error }}">
   {% else %}
   <input id="{{ f.key }}" name="{{ f.key }}" type="text" value="{{ f.value }}"
          class="{{ 'invalid' if f.error }}">

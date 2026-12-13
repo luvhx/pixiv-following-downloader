@@ -100,6 +100,7 @@
     <div class="card"><div class="label">排除 tag</div><div class="value">{{ s.skipped_exclude }}</div></div>
     <div class="card"><div class="label">不匹配 tag</div><div class="value">{{ s.skipped_include }}</div></div>
     <div class="card"><div class="label">收藏数不足</div><div class="value">{{ s.skipped_bookmark }}</div></div>
+    <div class="card"><div class="label">发布日期过早</div><div class="value">{{ s.skipped_date }}</div></div>
     <div class="card"><div class="label">已存在</div><div class="value">{{ s.skipped_existing }}</div></div>
     <div class="card"><div class="label">超出上限</div><div class="value">{{ s.skipped_limit }}</div></div>
     <div class="card"><div class="label">已暂停画师</div><div class="value">{{ s.skipped_ignored }}</div></div>
@@ -120,7 +121,8 @@
     画质 {{ rules.download_kind }} · 类型 {{ rules.illust_type }} ·
     {% if rules.first_page_only %}仅首页{% else %}全部页面{% endif %} ·
     单画师上限 {{ rules.max_per_artist or '不限' }} ·
-    最小收藏 {{ rules.min_bookmark_count }}
+    最小收藏 {{ rules.min_bookmark_count }} ·
+    最早日期 {{ rules.min_work_date or '不限' }}
   </p>
   <div class="chips">
     {% for t in tag_rules if t.mode == 'include' %}<span class="chip">匹配 {{ t.tag }}</span>{% endfor %}

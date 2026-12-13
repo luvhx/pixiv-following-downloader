@@ -7,6 +7,7 @@
 请求节流参数属于部署配置，放在 .env / 配置页；调度方式放在这里。
 模块只负责读写与校验，不依赖 Flask；WebUI 与调度线程共用同一个实例。
 """
+import datetime
 import logging
 import os
 import re
@@ -24,6 +25,7 @@ DEFAULTS = {
     "illust_type": "illust",
     "first_page_only": False,
     "min_bookmark_count": 0,
+    "min_work_date": "",
     "max_per_artist": 0,
     "run_cron": "",
     "run_cron_immediate": True,
@@ -36,6 +38,9 @@ DEFAULTS = {
 _BOOL_KEYS = {"first_page_only", "run_cron_immediate"}
 _INT_KEYS = {"min_bookmark_count", "max_per_artist", "poll_interval"}
 _FLOAT_KEYS = set()
+# 日期型：空字符串表示不限制
+_DATE_KEYS = {"min_work_date"}
+_DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 _ENUM_KEYS = {
     "download_kind": {"original", "large", "medium"},
     "illust_type": {"illust", "manga", "all"},
@@ -82,8 +87,26 @@ def _as_bool(raw) -> bool:
     return str(raw).strip().lower() in ("1", "true", "yes", "on")
 
 
+def _normalize_date(raw) -> str:
+    """规范为 YYYY-MM-DD；空值或不合法返回空字符串（表示不限制）。"""
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    match = _DATE_RE.match(text)
+    if not match:
+        return ""
+    try:
+        return datetime.date(
+            int(match.group(1)), int(match.group(2)), int(match.group(3)),
+        ).isoformat()
+    except ValueError:
+        return ""
+
+
 def coerce(key: str, raw):
     """把任意输入转成该规则的合法值；非法输入回落到默认值。"""
+    if key in _DATE_KEYS:
+        return _normalize_date(raw)
     if key in ("run_cron", "folder_template", "filename_template"):
         return str(raw or "").strip()
     if key in _BOOL_KEYS:
@@ -166,6 +189,17 @@ class Rules:
                     errors[key] = error
                     continue
                 clean[key] = value
+                continue
+            if key in _DATE_KEYS:
+                value = str(values.get(key, default) or "").strip()
+                if not value:
+                    clean[key] = ""
+                    continue
+                normalized = _normalize_date(value)
+                if not normalized:
+                    errors[key] = "日期无效，应为 YYYY-MM-DD 格式（如 2024-01-01）"
+                    continue
+                clean[key] = normalized
                 continue
             raw = values.get(key, default)
             if raw is None or str(raw).strip() == "":

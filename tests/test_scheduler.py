@@ -25,6 +25,7 @@ def make_rules(**overrides):
         "illust_type": "illust",
         "first_page_only": False,
         "min_bookmark_count": 0,
+        "min_work_date": "",
         "max_per_artist": 0,
         "include_tags": [],
         "exclude_tags": [],
@@ -33,11 +34,13 @@ def make_rules(**overrides):
     return rules
 
 
-def illust(illust_id, tags=(), bookmarks=0, title=None):
+def illust(illust_id, tags=(), bookmarks=0, title=None,
+           create_date="2024-05-01T00:00:00+09:00"):
     return {
         "id": illust_id,
         "title": title or f"work-{illust_id}",
         "total_bookmarks": bookmarks,
+        "create_date": create_date,
         "tags": [{"name": t} for t in tags],
         "user": {"id": 55, "name": "Artist"},
         "page_count": 1,
@@ -117,6 +120,20 @@ class SchedulerRunTest(unittest.TestCase):
         )
         self.assertEqual(stats["downloaded"], 1)
         self.assertEqual(stats["skipped_bookmark"], 1)
+
+    def test_work_date_filter(self):
+        stats = self.run_once(
+            [
+                illust(10, create_date="2024-05-02T10:00:00+09:00"),
+                illust(9, create_date="2024-05-01T00:00:00+09:00"),
+                illust(8, create_date="2024-04-30T23:59:59+09:00"),
+            ],
+            rules=make_rules(min_work_date="2024-05-01"),
+        )
+        self.assertEqual(stats["downloaded"], 2)
+        self.assertEqual(stats["skipped_date"], 1)
+        # 被日期跳过的是永久不想要的作品，水位可正常推进
+        self.assertEqual(self.db.artist_watermark(55), 10)
 
     def test_existing_works_skipped(self):
         self.db.mark_downloaded(10, "x", 55, "Artist", [], 1)

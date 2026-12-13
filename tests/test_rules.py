@@ -37,6 +37,7 @@ class RulesTest(unittest.TestCase):
             "first_page_only": "true",
             "max_per_artist": "8",
             "min_bookmark_count": "100",
+            "min_work_date": "2023-08-01",
             "run_cron": "0 */6 * * *",
             "run_cron_immediate": "false",
             "poll_interval": "3600",
@@ -48,6 +49,7 @@ class RulesTest(unittest.TestCase):
         self.assertIs(snap["first_page_only"], True)
         self.assertEqual(snap["max_per_artist"], 8)
         self.assertEqual(snap["min_bookmark_count"], 100)
+        self.assertEqual(snap["min_work_date"], "2023-08-01")
         self.assertEqual(snap["run_cron"], "0 */6 * * *")
         self.assertIs(snap["run_cron_immediate"], False)
         self.assertEqual(snap["poll_interval"], 3600)
@@ -81,6 +83,32 @@ class RulesTest(unittest.TestCase):
         self.assertIs(coerce("first_page_only", "on"), True)
         self.assertIs(coerce("run_cron_immediate", "no"), False)
         self.assertEqual(coerce("run_cron", " 0 3 * * * "), "0 3 * * *")
+        # 日期型：规范为 YYYY-MM-DD，非法值回落到「不限制」
+        self.assertEqual(coerce("min_work_date", "2024-01-05"), "2024-01-05")
+        self.assertEqual(coerce("min_work_date", " 2024-01-05 "), "2024-01-05")
+        self.assertEqual(coerce("min_work_date", "2024-1-5"), "")
+        self.assertEqual(coerce("min_work_date", "2024-02-30"), "")
+        self.assertEqual(coerce("min_work_date", ""), "")
+        self.assertEqual(coerce("min_work_date", None), "")
+
+    def test_work_date_rule(self):
+        self.assertEqual(self.rules.snapshot()["min_work_date"], "")
+
+        errors = self.rules.update({"min_work_date": "2024-01-31"})
+        self.assertEqual(errors, {})
+        self.assertEqual(self.rules.snapshot(refresh=True)["min_work_date"], "2024-01-31")
+
+        # 非法日期不写库，保留上一次的值
+        errors = self.rules.update({"min_work_date": "2024-13-01"})
+        self.assertIn("min_work_date", errors)
+        errors = self.rules.update({"min_work_date": "yesterday"})
+        self.assertIn("min_work_date", errors)
+        self.assertEqual(self.rules.snapshot(refresh=True)["min_work_date"], "2024-01-31")
+
+        # 留空表示不限制
+        errors = self.rules.update({"min_work_date": ""})
+        self.assertEqual(errors, {})
+        self.assertEqual(self.rules.snapshot(refresh=True)["min_work_date"], "")
 
     def test_tag_include_and_exclude(self):
         self.assertTrue(self.rules.add_tag("风景", "include")[0])

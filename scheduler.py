@@ -14,7 +14,7 @@ import config
 from pixiv import (
     get_user_illusts, is_authenticated, sync_following,
     should_exclude, matches_include, meets_bookmark_requirement,
-    download_illust, reauthenticate,
+    meets_date_requirement, download_illust, reauthenticate,
 )
 
 logger = logging.getLogger(__name__)
@@ -22,8 +22,8 @@ logger = logging.getLogger(__name__)
 _EMPTY_STATS = {
     "artists": 0, "artists_empty": 0, "scanned": 0,
     "skipped_exclude": 0, "skipped_include": 0, "skipped_bookmark": 0,
-    "skipped_existing": 0, "skipped_limit": 0, "skipped_ignored": 0,
-    "downloaded": 0, "failed": 0, "retry_later": 0,
+    "skipped_date": 0, "skipped_existing": 0, "skipped_limit": 0,
+    "skipped_ignored": 0, "downloaded": 0, "failed": 0, "retry_later": 0,
 }
 
 
@@ -58,6 +58,7 @@ def run_once(api, db, rules: dict, download_api=None,
     stats["artists"] = len(plan)
     illust_type = rules.get("illust_type", "illust")
     max_per_artist = int(rules.get("max_per_artist", 0) or 0)
+    min_work_date = str(rules.get("min_work_date") or "").strip()
     ignored_ids = db.ignored_artist_ids() if db else set()
     report(index=0, total=len(plan))
 
@@ -137,6 +138,15 @@ def run_once(api, db, rules: dict, download_api=None,
                 )
                 continue
 
+            if not meets_date_requirement(illust, min_work_date):
+                stats["skipped_date"] += 1
+                logger.info(
+                    f"  ⨯ [发布日期早于 {min_work_date}] {illust.get('title')} "
+                    f"(ID={illust['id']}, "
+                    f"发布日期={str(illust.get('create_date') or '')[:10] or '未知'})"
+                )
+                continue
+
             if db.is_downloaded(illust["id"]):
                 stats["skipped_existing"] += 1
                 logger.debug(f"  ✓ [已存在] {illust.get('title')} (ID={illust['id']})")
@@ -177,6 +187,7 @@ def run_once(api, db, rules: dict, download_api=None,
         f"本轮完成 | 画师 {stats['artists']} (无新作 {stats['artists_empty']}) | "
         f"扫描 {stats['scanned']} | 排除 tag {stats['skipped_exclude']} | "
         f"不匹配 tag {stats['skipped_include']} | 收藏数不足 {stats['skipped_bookmark']} | "
+        f"发布日期过早 {stats['skipped_date']} | "
         f"已存在 {stats['skipped_existing']} | 超出上限 {stats['skipped_limit']} | "
         f"已暂停 {stats['skipped_ignored']} | "
         f"成功下载 {stats['downloaded']} | 失败 {stats['failed']}"
